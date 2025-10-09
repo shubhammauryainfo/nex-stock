@@ -1,5 +1,5 @@
 <?php
-$DB_HOST = '127.0.0.1';
+$DB_HOST = 'localhost';
 $DB_NAME = 'stock_mate';
 $DB_USER = 'root';
 $DB_PASS = 'shubham';

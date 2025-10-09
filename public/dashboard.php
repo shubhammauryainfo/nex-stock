@@ -4,52 +4,77 @@ require __DIR__ . '/../middleware/auth.php';
 require __DIR__ . '/../utils/helpers.php';
 include __DIR__ . '/../partials/header.php';
 
-// KPIs
-$items = $pdo->query('SELECT COUNT(*) c FROM items')->fetch()['c'];
-$suppliers = $pdo->query('SELECT COUNT(*) c FROM suppliers')->fetch()['c'];
+// KPIs - with error handling
+try {
+    $items = $pdo->query('SELECT COUNT(*) c FROM items')->fetch()['c'];
+} catch (Exception $e) {
+    $items = 0;
+}
+
+try {
+    $suppliers = $pdo->query('SELECT COUNT(*) c FROM suppliers')->fetch()['c'];
+} catch (Exception $e) {
+    $suppliers = 0;
+}
 
 // Calculate total value
-$total_value = $pdo->query("
-    SELECT COALESCE(SUM(i.cost_price * COALESCE(stock.on_hand, 0)), 0) as total
-    FROM items i
-    LEFT JOIN (
-        SELECT item_id, SUM(qty * movement_type) as on_hand
-        FROM stock_movements
-        GROUP BY item_id
-    ) stock ON stock.item_id = i.id
-")->fetch()['total'];
+try {
+    $total_value = $pdo->query("
+        SELECT COALESCE(SUM(i.cost_price * COALESCE(stock.on_hand, 0)), 0) as total
+        FROM items i
+        LEFT JOIN (
+            SELECT item_id, SUM(qty * movement_type) as on_hand
+            FROM stock_movements
+            GROUP BY item_id
+        ) stock ON stock.item_id = i.id
+    ")->fetch()['total'];
+} catch (Exception $e) {
+    $total_value = 0;
+}
 
-$low = $pdo->query("
-    SELECT i.id, i.name, i.min_qty, COALESCE(SUM(sm.qty * sm.movement_type), 0) AS on_hand
-    FROM items i
-    LEFT JOIN stock_movements sm ON sm.item_id = i.id
-    GROUP BY i.id, i.min_qty, i.name
-    HAVING on_hand < i.min_qty
-    ORDER BY (on_hand / i.min_qty) ASC
-    LIMIT 5
-")->fetchAll();
+try {
+    $low = $pdo->query("
+        SELECT i.id, i.name, i.min_qty, COALESCE(SUM(sm.qty * sm.movement_type), 0) AS on_hand
+        FROM items i
+        LEFT JOIN stock_movements sm ON sm.item_id = i.id
+        GROUP BY i.id, i.min_qty, i.name
+        HAVING on_hand < i.min_qty
+        ORDER BY (on_hand / i.min_qty) ASC
+        LIMIT 5
+    ")->fetchAll();
+} catch (Exception $e) {
+    $low = [];
+}
 
 $low_count = count($low);
 
 // Recent activity (last 10 stock movements)
-$recent_movements = $pdo->query("
-    SELECT sm.*, i.name as item_name
-    FROM stock_movements sm
-    JOIN items i ON i.id = sm.item_id
-    ORDER BY sm.moved_at DESC
-    LIMIT 10
-")->fetchAll();
+try {
+    $recent_movements = $pdo->query("
+        SELECT sm.*, i.name as item_name
+        FROM stock_movements sm
+        JOIN items i ON i.id = sm.item_id
+        ORDER BY sm.moved_at DESC
+        LIMIT 10
+    ")->fetchAll();
+} catch (Exception $e) {
+    $recent_movements = [];
+}
 
 // Top selling items (based on outgoing movements)
-$top_items = $pdo->query("
-    SELECT i.name, SUM(ABS(sm.qty)) as total_moved
-    FROM items i
-    JOIN stock_movements sm ON i.id = sm.item_id
-    WHERE sm.movement_type = -1 AND sm.moved_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
-    GROUP BY i.id, i.name
-    ORDER BY total_moved DESC
-    LIMIT 5
-")->fetchAll();
+try {
+    $top_items = $pdo->query("
+        SELECT i.name, SUM(ABS(sm.qty)) as total_moved
+        FROM items i
+        JOIN stock_movements sm ON i.id = sm.item_id
+        WHERE sm.movement_type = -1 AND sm.moved_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+        GROUP BY i.id, i.name
+        ORDER BY total_moved DESC
+        LIMIT 5
+    ")->fetchAll();
+} catch (Exception $e) {
+    $top_items = [];
+}
 ?>
 
 <!-- Page Header with Breadcrumb -->
@@ -83,7 +108,7 @@ $top_items = $pdo->query("
 <div class="alert alert-warning alert-dismissible fade show mb-4" role="alert">
     <i class="bi bi-exclamation-triangle-fill me-2"></i>
     <strong>Attention!</strong> You have <?= $low_count ?> item(s) running low on stock.
-    <a href="/items?filter=low_stock" class="alert-link">View details</a>
+    <a href="/reports/low-stock.php" class="alert-link">View details</a>
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
 </div>
 <?php endif; ?>
@@ -232,7 +257,7 @@ $top_items = $pdo->query("
                     <?php endforeach; ?>
                 </div>
                 <div class="card-footer bg-transparent border-0">
-                    <a href="/items?filter=low_stock" class="btn btn-outline-warning btn-sm w-100">
+                    <a href="/reports/low-stock.php" class="btn btn-outline-warning btn-sm w-100">
                         <i class="bi bi-eye me-1"></i>View All Low Stock Items
                     </a>
                 </div>
@@ -250,7 +275,7 @@ $top_items = $pdo->query("
                         <i class="bi bi-clock-history me-2"></i>
                         Recent Activity
                     </h5>
-                    <a href="/stock-movements" class="btn btn-outline-primary btn-sm">
+                    <a href="/reports/movements.php" class="btn btn-outline-primary btn-sm">
                         <i class="bi bi-arrow-right me-1"></i>View All
                     </a>
                 </div>
@@ -341,7 +366,7 @@ $top_items = $pdo->query("
                 </h5>
                 <div class="row g-3">
                     <div class="col-lg-2 col-md-3 col-sm-6">
-                        <a href="/items/create" class="btn btn-outline-primary w-100 py-4 text-decoration-none hover-lift">
+                        <a href="/items/create.php" class="btn btn-outline-primary w-100 py-4 text-decoration-none hover-lift">
                             <i class="bi bi-plus-circle-fill mb-2 d-block" style="font-size: 2rem;"></i>
                             <span class="fw-semibold">Add New Item</span>
                         </a>
@@ -359,7 +384,7 @@ $top_items = $pdo->query("
                         </a>
                     </div>
                     <div class="col-lg-2 col-md-3 col-sm-6">
-                        <a href="/suppliers/create" class="btn btn-outline-info w-100 py-4 text-decoration-none hover-lift">
+                        <a href="/suppliers/create.php" class="btn btn-outline-info w-100 py-4 text-decoration-none hover-lift">
                             <i class="bi bi-building-fill-add mb-2 d-block" style="font-size: 2rem;"></i>
                             <span class="fw-semibold">Add Supplier</span>
                         </a>
@@ -371,7 +396,7 @@ $top_items = $pdo->query("
                         </a>
                     </div>
                     <div class="col-lg-2 col-md-3 col-sm-6">
-                        <a href="/categories/create" class="btn btn-outline-warning w-100 py-4 text-decoration-none hover-lift">
+                        <a href="/categories/create.php" class="btn btn-outline-warning w-100 py-4 text-decoration-none hover-lift">
                             <i class="bi bi-tags-fill mb-2 d-block" style="font-size: 2rem;"></i>
                             <span class="fw-semibold">Add Category</span>
                         </a>

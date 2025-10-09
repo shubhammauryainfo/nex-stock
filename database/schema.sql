@@ -65,3 +65,5 @@ CREATE TABLE stock_movements (
 -- LEFT JOIN stock_movements sm ON sm.item_id = i.id
 -- GROUP BY i.id, i.sku, i.name
 -- ORDER BY i.name;
+-- Purchase of 100 units of item 5 at $10 each
+

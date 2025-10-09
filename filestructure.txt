@@ -1,10 +1,16 @@
+|-- .gitignore
+|-- .htaccess
 |-- config
     |-- db.php
 |-- database
     |-- schema.sql
+|-- debug.php
+|-- index.php
 |-- middleware
     |-- auth.php
 |-- partials
+    |-- config
+        |-- db.php
     |-- footer.php
     |-- header.php
 |-- public
@@ -22,9 +28,12 @@
     |-- logout.php
     |-- register.php
     |-- reports
+        |-- low-stock.php
+        |-- movements.php
         |-- stock.php
     |-- stock
         |-- issue.php
+        |-- movements.php
         |-- receive.php
     |-- suppliers
         |-- create.php
